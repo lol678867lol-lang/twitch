@@ -1,0 +1,128 @@
+package de.twitchhud;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
+import org.lwjgl.glfw.GLFW;
+
+/** Click the stats block or the chat to pick it up, move the mouse, click again to drop it. Arrow keys nudge. */
+public class LayoutScreen extends Screen {
+    private int grabbed = -1;   // 0 = stats, 1 = chat
+    private int selected = -1;
+    private int dx, dy;
+
+    public LayoutScreen() {
+        super(Component.literal("TwitchHUD layout"));
+    }
+
+    @Override
+    public boolean isPauseScreen() { return false; }
+
+    private int sx() { return (int) (Cfg.statsX * width); }
+    private int sy() { return (int) (Cfg.statsY * height); }
+    private int cx() { return (int) (Cfg.chatX * width); }
+    private int cy() { return (int) (Cfg.chatY * height); }
+
+    private int statsH() { return TwitchHud.statsLines(true); }
+
+    private boolean overStats(double mx, double my) {
+        return mx >= sx() - 2 && mx < sx() + 110 && my >= sy() - 2 && my < sy() + statsH() * 10 + 2;
+    }
+
+    private boolean overChat(double mx, double my) {
+        int w = TwitchHud.chatWidth(Minecraft.getInstance());
+        return mx >= cx() - 2 && mx < cx() + w && my >= cy() - 2 && my < cy() + (int) Cfg.chatLines * 10 + 2;
+    }
+
+    @Override
+    public void render(GuiGraphics g, int mx, int my, float delta) {
+        g.fill(0, 0, width, height, 0x70000010);
+        for (int i = 1; i < 10; i++) {
+            g.fill(width * i / 10, 0, width * i / 10 + 1, height, 0x14FFFFFF);
+            g.fill(0, height * i / 10, width, height * i / 10 + 1, 0x14FFFFFF);
+        }
+        if (grabbed >= 0) {
+            double fx = Math.max(0, Math.min(0.9, (mx - dx) / (double) width));
+            double fy = Math.max(0, Math.min(0.95, (my - dy) / (double) height));
+            if (grabbed == 0) {
+                Cfg.statsX = fx;
+                Cfg.statsY = fy;
+            } else {
+                Cfg.chatX = fx;
+                Cfg.chatY = fy;
+            }
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (selected == 0 || grabbed == 0) g.fill(sx() - 4, sy() - 4, sx() + 112, sy() + statsH() * 10 + 4, grabbed == 0 ? 0x80FFD166 : 0x609146FF);
+        TwitchHud.drawStats(g, mc, sx(), sy(), true);
+        int cw = TwitchHud.chatWidth(mc);
+        if (selected == 1 || grabbed == 1) g.fill(cx() - 4, cy() - 4, cx() + cw + 2, cy() + 34, grabbed == 1 ? 0x80FFD166 : 0x609146FF);
+        TwitchHud.drawChat(g, mc, cx(), cy(), true);
+
+        String t = grabbed >= 0 ? "Move the mouse, then click to drop it here"
+                : "Click the stats block or the chat to pick it up   |   arrow keys nudge   |   ESC: done";
+        g.fill(0, height - 20, width, height, 0xF00A0A14);
+        g.drawString(font, t, (width - font.width(t)) / 2, height - 14, grabbed >= 0 ? 0xFFFFD166 : 0xFF9A9AB0);
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (event.button() != 0) return super.mouseClicked(event, doubleClick);
+        double mx = event.x(), my = event.y();
+        if (grabbed >= 0) {
+            grabbed = -1;
+            Cfg.save();
+            return true;
+        }
+        if (Cfg.showStats && overStats(mx, my)) {
+            selected = grabbed = 0;
+            dx = (int) mx - sx();
+            dy = (int) my - sy();
+            return true;
+        }
+        if (Cfg.showChat && overChat(mx, my)) {
+            selected = grabbed = 1;
+            dx = (int) mx - cx();
+            dy = (int) my - cy();
+            return true;
+        }
+        selected = -1;
+        return super.mouseClicked(event, doubleClick);
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        if (selected >= 0) {
+            double ddx = 0, ddy = 0;
+            switch (event.key()) {
+                case GLFW.GLFW_KEY_LEFT -> ddx = -1;
+                case GLFW.GLFW_KEY_RIGHT -> ddx = 1;
+                case GLFW.GLFW_KEY_UP -> ddy = -1;
+                case GLFW.GLFW_KEY_DOWN -> ddy = 1;
+                default -> {
+                }
+            }
+            if (ddx != 0 || ddy != 0) {
+                if (selected == 0) {
+                    Cfg.statsX = Math.max(0, Math.min(0.9, Cfg.statsX + ddx / width));
+                    Cfg.statsY = Math.max(0, Math.min(0.95, Cfg.statsY + ddy / height));
+                } else {
+                    Cfg.chatX = Math.max(0, Math.min(0.9, Cfg.chatX + ddx / width));
+                    Cfg.chatY = Math.max(0, Math.min(0.95, Cfg.chatY + ddy / height));
+                }
+                Cfg.save();
+                return true;
+            }
+        }
+        return super.keyPressed(event);
+    }
+
+    @Override
+    public void onClose() {
+        Cfg.save();
+        super.onClose();
+    }
+}

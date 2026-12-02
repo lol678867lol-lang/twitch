@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "twitchhud",
+  "version": "${version}",
+  "name": "TwitchHUD",
+  "description": "Shows your Twitch followers, viewers and chat on the Minecraft screen.",
+  "authors": ["User"],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["de.twitchhud.TwitchHud"]
+  },
+  "depends": {
+    "fabricloader": ">=0.18.0",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
